@@ -7,13 +7,20 @@ import org.springframework.stereotype.Component;
 import javax.crypto.SecretKey;
 import java.util.Date;
 import io.jsonwebtoken.Claims;
+import org.springframework.beans.factory.annotation.Value;
 @Component
 public class JwtUtil {
 
-    private final SecretKey SECRET_KEY =
-            Keys.hmacShaKeyFor(
-                    "mysecretkeymysecretkeymysecretkey123456".getBytes()
-            );
+//    private final SecretKey SECRET_KEY =
+//            Keys.hmacShaKeyFor(
+//                    "mysecretkeymysecretkeymysecretkey123456".getBytes()
+//            );
+@Value("${jwt.secret}")
+private String secret;
+
+    private SecretKey getSecretKey() {
+        return Keys.hmacShaKeyFor(secret.getBytes());
+    }
 
     public String generateToken(String email) {
 
@@ -26,14 +33,14 @@ public class JwtUtil {
                                         + 1000 * 60 * 60
                         )
                 )
-                .signWith(SECRET_KEY)
+                .signWith(getSecretKey())
                 .compact();
     }
     public String extractEmail(String token) {
 
         Claims claims =
                 Jwts.parser()
-                        .verifyWith(SECRET_KEY)
+                        .verifyWith(getSecretKey())
                         .build()
                         .parseSignedClaims(token)
                         .getPayload();
