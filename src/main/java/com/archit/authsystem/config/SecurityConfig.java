@@ -1,6 +1,6 @@
 package com.archit.authsystem.config;
 
-import com.archit.authsystem.jwt.jwtFilter;
+import com.archit.authsystem.jwt.JwtFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,7 +16,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
     @Autowired
-    private jwtFilter jwtFilter;
+    private JwtFilter jwtFilter;
 
     @Autowired
     private OAuth2SuccessHandler oauth2SuccessHandler;
