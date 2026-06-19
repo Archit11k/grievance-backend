@@ -9,8 +9,8 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 
 import lombok.Data;
+import net.minidev.json.annotate.JsonIgnore;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Entity
 @Data
@@ -25,7 +25,7 @@ public class User {
     @Column(unique = true)
     private String email;
 
-
+@JsonIgnore
     private String password;
 
     @Enumerated(EnumType.STRING)
