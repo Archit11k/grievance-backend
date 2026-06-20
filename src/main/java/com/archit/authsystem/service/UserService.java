@@ -20,16 +20,16 @@ public class UserService {
     private JwtUtil jwtUtil;
 
     public User saveUser(User user) {
-        if (user.getRole() == null) {
+
             user.setRole(Role.USER);
-        }
+
         user.setPassword(
                 passwordEncoder.encode(user.getPassword())
         );
 
         return userRepository.save(user);
     }
-
+//users page
     public List<User> getAllUsers() {
         return userRepository.findAll();
     }
@@ -77,7 +77,13 @@ public class UserService {
         );
     }
 
-    public void deleteUser(Long id) {
+    public void deleteUser(Long id, String currentUserEmail) {
+        User userToDelete = userRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (userToDelete.getEmail().equals(currentUserEmail)) {
+            throw new RuntimeException("Cannot delete your own account");
+        }
 
         userRepository.deleteById(id);
     }

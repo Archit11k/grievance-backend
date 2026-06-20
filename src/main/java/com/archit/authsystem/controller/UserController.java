@@ -7,6 +7,8 @@ import java.util.List;
 import com.archit.authsystem.dto.LoginRequest;
 import com.archit.authsystem.dto.LoginResponse;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.core.userdetails.UserDetails;
 
 @CrossOrigin(origins = "http://localhost:4200")
 @RestController
@@ -30,9 +32,7 @@ public class UserController {
     @PostMapping("/login")
     public LoginResponse  loginUser(
             @RequestBody LoginRequest request) {
-        System.out.println("LOGIN API HIT");
 
-        System.out.println("Email: " + request.getEmail());
         return userService.loginUser(
                 request.getEmail(),
                 request.getPassword()
@@ -40,10 +40,11 @@ public class UserController {
     }
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAuthority('ADMIN')")
-    public String deleteUser(@PathVariable Long id) {
+    public String deleteUser(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
 
-        userService.deleteUser(id);
-
+        userService.deleteUser(id, currentUser.getUsername());
         return "User Deleted";
     }
     @PutMapping("/{id}")
