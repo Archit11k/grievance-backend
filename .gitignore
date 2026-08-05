@@ -5,3 +5,4 @@ target/
 .DS_Store
 application-prod.properties
 src/main/resources/application.properties
+.env

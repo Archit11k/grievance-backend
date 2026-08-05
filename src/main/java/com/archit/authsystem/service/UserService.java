@@ -2,6 +2,7 @@ package com.archit.authsystem.service;
 import java.util.List;
 import com.archit.authsystem.entity.User;
 import com.archit.authsystem.entity.Role;
+import com.archit.authsystem.entity.Department;
 import com.archit.authsystem.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import java.util.Optional;
 import com.archit.authsystem.dto.LoginResponse;
 import com.archit.authsystem.jwt.JwtUtil;
+import java.time.LocalDate;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
 @Service
 public class UserService {
 
@@ -44,6 +49,7 @@ public class UserService {
             return new LoginResponse(
                     "User Not Found",
                     null,
+                    null,
                     null
             );
         }
@@ -63,15 +69,19 @@ public class UserService {
                             user.getEmail()
                     );
 
+            String role = user.getRole() != null ? user.getRole().name() : "USER";
+            String department = user.getDepartment() != null ? user.getDepartment().name() : null;
             return new LoginResponse(
                     "Login Successful",
-                    user.getRole().name(),
-                    token
+                    role,
+                    token,
+                    department
             );
         }
 
         return new LoginResponse(
                 "Invalid Password",
+                null,
                 null,
                 null
         );
@@ -94,7 +104,52 @@ public class UserService {
 
         user.setUsername(updatedUser.getUsername());
         user.setRole(updatedUser.getRole());
+        user.setDepartment(updatedUser.getDepartment());
 
         return userRepository.save(user);
+    }
+
+    public void setUserDepartment(Long userId, Department department) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+        user.setDepartment(department);
+        userRepository.save(user);
+    }
+
+    public List<User> getOfficersByDepartment(Department department) {
+        return userRepository.findByDepartmentAndRole(department, Role.SUB_ADMIN);
+    }
+
+    public List<Map<String, Object>> getUserGrowthLastSevenDays() {
+        List<User> allUsers = userRepository.findAll();
+        LocalDate today = LocalDate.now();
+
+        List<Map<String, Object>> result = new ArrayList<>();
+
+        for (int i = 6; i >= 0; i--) {
+            LocalDate day = today.minusDays(i);
+            long count = allUsers.stream()
+                .filter(u -> u.getCreatedAt() != null &&
+                    u.getCreatedAt().toLocalDate().equals(day))
+                .count();
+
+            Map<String, Object> entry = new HashMap<>();
+            entry.put("date", day.getDayOfWeek().toString().substring(0, 3));
+            entry.put("count", count);
+            result.add(entry);
+        }
+        return result;
+    }
+
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        if (!passwordEncoder.matches(currentPassword, user.getPassword())) {
+            throw new RuntimeException("Current password is incorrect");
+        }
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
     }
 }
