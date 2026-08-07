@@ -13,7 +13,6 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/grievances")
-@CrossOrigin(origins = "http://localhost:4200")
 public class GrievanceController {
     @Autowired
     private GrievanceService grievanceService;
