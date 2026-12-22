@@ -1,6 +1,9 @@
 package com.archit.authsystem.controller;
 
 import com.archit.authsystem.entity.Grievance;
+import com.archit.authsystem.entity.GrievanceStatus;
+import com.archit.authsystem.entity.Department;
+import java.time.LocalDateTime;
 import com.archit.authsystem.service.GrievanceService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
@@ -54,6 +57,13 @@ public class GrievanceController {
         return grievanceService.assignGrievance(id, officerId);
     }
 
+    @PutMapping("/{id}/in-progress")
+    @PreAuthorize("hasAnyAuthority('ADMIN', 'SUB_ADMIN')")
+    public Grievance startGrievance(@PathVariable Long id,
+            @AuthenticationPrincipal UserDetails currentUser) {
+        return grievanceService.startGrievance(id, currentUser.getUsername());
+    }
+
     @PutMapping("/{id}/resolve")
     @PreAuthorize("hasAnyAuthority('ADMIN', 'SUB_ADMIN')")
     public Grievance resolveGrievance(
@@ -75,9 +85,15 @@ public class GrievanceController {
         return grievanceService.getStats();
     }
 
+    public record TrackingResponse(String trackingId, GrievanceStatus status,
+            Department department, LocalDateTime filedAt,
+            LocalDateTime resolvedAt) {}
+
     @GetMapping("/track/{trackingId}")
     public ResponseEntity<?> trackGrievance(@PathVariable String trackingId) {
         return grievanceService.getByTrackingId(trackingId)
+            .map(g -> new TrackingResponse(g.getTrackingId(), g.getStatus(), g.getDepartment(),
+                    g.getFiledAt(), g.getResolvedAt()))
             .<ResponseEntity<?>>map(ResponseEntity::ok)
             .orElse(ResponseEntity.status(404).body("No grievance found with this tracking ID"));
     }

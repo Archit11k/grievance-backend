@@ -17,11 +17,12 @@ public class GrievanceEscalationScheduler {
 
     private static final int SLA_HOURS = 72;
 
+    @org.springframework.transaction.annotation.Transactional
     @Scheduled(fixedRate = 3600000) // runs every hour
     public void escalateOverdueGrievances() {
         LocalDateTime cutoff = LocalDateTime.now().minusHours(SLA_HOURS);
         List<Grievance> overdueList = grievanceRepository.findOverdueGrievances(
-            List.of(GrievanceStatus.PENDING, GrievanceStatus.ASSIGNED),
+            List.of(GrievanceStatus.PENDING, GrievanceStatus.ASSIGNED, GrievanceStatus.IN_PROGRESS),
             cutoff
         );
         for (Grievance g : overdueList) {

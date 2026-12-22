@@ -82,13 +82,10 @@ public class UserController {
     public ResponseEntity<?> changePassword(
             @AuthenticationPrincipal UserDetails userDetails,
             @RequestBody Map<String, String> body) {
-        try {
-            String currentPassword = body.get("currentPassword");
-            String newPassword = body.get("newPassword");
-            userService.changePassword(userDetails.getUsername(), currentPassword, newPassword);
-            return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
-        } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
-        }
+
+        String currentPassword = body.get("currentPassword");
+        String newPassword = body.get("newPassword");
+        userService.changePassword(userDetails.getUsername(), currentPassword, newPassword);
+        return ResponseEntity.ok(Map.of("message", "Password changed successfully"));
     }
 }

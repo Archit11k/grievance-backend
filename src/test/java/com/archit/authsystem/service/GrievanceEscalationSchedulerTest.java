@@ -37,7 +37,9 @@ public class GrievanceEscalationSchedulerTest {
         resolvedGrievance.setStatus(GrievanceStatus.RESOLVED);
         resolvedGrievance.setFiledAt(LocalDateTime.now().minusHours(80));
 
-        when(grievanceRepository.findAll()).thenReturn(List.of(freshGrievance, overdueGrievance, resolvedGrievance));
+        when(grievanceRepository.findOverdueGrievances(eq(List.of(GrievanceStatus.PENDING,
+            GrievanceStatus.ASSIGNED, GrievanceStatus.IN_PROGRESS)), any(LocalDateTime.class)))
+            .thenReturn(List.of(overdueGrievance));
 
         scheduler.escalateOverdueGrievances();
 

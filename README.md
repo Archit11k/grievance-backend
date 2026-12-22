@@ -1,170 +1,55 @@
-# 🔐 RBAC Admin Portal
+# Grievance Management API
 
-A full-stack **Role-Based Access Control** web application built with Angular and Spring Boot. Features JWT authentication, Google OAuth2 SSO, and a role-hierarchy system for managing users across an organization.
+Spring Boot 3.3.5 backend for citizen complaints, department routing, officer assignment and resolution. Uses Java 17, Spring Security, JWT, Google OAuth2, Spring Data JPA and MySQL. The Angular client lives separately.
 
-![Java](https://img.shields.io/badge/Java-17-orange?style=flat-square&logo=java)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot-3.x-green?style=flat-square&logo=springboot)
-![Angular](https://img.shields.io/badge/Angular-17-red?style=flat-square&logo=angular)
-![MySQL](https://img.shields.io/badge/MySQL-8.0-blue?style=flat-square&logo=mysql)
-![JWT](https://img.shields.io/badge/Auth-JWT-black?style=flat-square&logo=jsonwebtokens)
+## Local setup
 
----
+1. Install JDK 17 and create a MySQL database. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `DB_PASSWORD`.
+2. Set `JWT_SECRET` to a random secret of at least 32 bytes. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with the Google callback at `http://localhost:8080/login/oauth2/code/google`. The OAuth handler redirects to the local Angular client on port 4200.
+3. Run `./mvnw spring-boot:run`. The default port is 8080. Override it with `PORT`.
+4. Run `./mvnw test` for the isolated H2 tests. They do not require a running MySQL server.
 
-## ✨ Features
+**Deployment warning** — DataInitializer creates demo accounts with fixed passwords. Disable demo seeding and remove or secure existing demo accounts before exposing the app. Review the OAuth redirect and CORS origins for your deployment. Hibernate uses schema update on startup.
 
-- **Custom Auth** — Sign up / login with BCrypt-hashed passwords
-- **Google OAuth2 SSO** — One-click login via Google, auto-registers new users
-- **JWT Security** — Stateless authentication via Bearer tokens + custom `jwtFilter`
-- **Role Hierarchy** — Three roles: `ADMIN` → `SUB_ADMIN` → `USER` with enforced access control
-- **Dashboard** — Live stats (total users, admins, sub-admins) + recent registrations
-- **User Management** — Full CRUD: edit username/role, delete users (self-delete protected)
-- **Route Guards** — Angular guards protect pages by role; unauthorized redirects handled
-- **HTTP Interceptor** — Automatically attaches JWT to every outgoing API request
+## Accounts
 
----
+Use `Authorization: Bearer <token>` on protected endpoints. Login tokens last one hour. Google sign-in begins at `/oauth2/authorization/google`.
 
-## 🛠 Tech Stack
+| Method and path under /api/users | Access and behavior |
+| --- | --- |
+| POST /register | Public. Send username, email and password. Creates a USER without a department. |
+| POST /login | Public. Send email and password for a token, role and department. |
+| PUT /change-password | Signed in. Send currentPassword and newPassword. |
+| GET /api/users (base path) | ADMIN and SUB_ADMIN can list users. |
+| PUT /{id} | ADMIN edits username, role and department. |
+| DELETE /{id} | ADMIN deletes another user. |
+| PUT /{id}/department?department=PUBLIC_WORKS | ADMIN sets a department. |
+| GET /officers-by-department?department=PUBLIC_WORKS | ADMIN lists matching sub-admins. |
+| GET /growth | ADMIN views daily registrations for seven days. |
 
-| Layer | Technology |
-|-------|-----------|
-| Frontend | Angular 17 (Standalone Components, Reactive Forms, Routing) |
-| Styling | Bootstrap 5 + Bootstrap Icons |
-| Backend | Spring Boot 3, Spring Security, Spring Data JPA |
-| Language | Java 17, TypeScript |
-| Database | MySQL 8 (Hibernate/JPA) |
-| Auth | JWT (jjwt library), Google OAuth2 |
-| Build | Maven (backend), Angular CLI (frontend) |
+## Grievances
 
----
+All paths below use the /api/grievances prefix. Staff means ADMIN or SUB_ADMIN.
 
-## 📁 Project Structure
+| Method and path | Access and behavior |
+| --- | --- |
+| POST (base path) | Signed in. Submit title, description, category, location and priority. Title is required. |
+| GET /mine | Signed in. Lists your filings. |
+| GET /track/{trackingId} | Public. Returns only trackingId, status, department, filedAt and resolvedAt. Use /mine for private details. |
+| GET (base path) | Staff see their department. Only an ADMIN without a department sees all cases. |
+| GET /assigned | Staff see their own assignments within their scope. Sub-admins without a department have empty queues. |
+| PUT /{id}/assign?officerId=2 | ADMIN assigns or reassigns an open case to a matching SUB_ADMIN. |
+| PUT /{id}/in-progress | Assigned officer in the same department or ADMIN starts assigned work. |
+| PUT /{id}/resolve?note=Fixed | Assigned officer in the same department or ADMIN records a nonblank note of up to 1,000 characters. |
+| PUT /{id}/close | ADMIN closes a resolved case. |
+| GET /stats | ADMIN gets overall counts by status. |
+| GET /department-stats | ADMIN gets counts by department and status. |
 
-```
-rbac-portal/
-├── backend/                   # Spring Boot application
-│   ├── src/main/java/
-│   │   └── com/archit/authsystem/
-│   │       ├── controller/    # REST endpoints
-│   │       ├── service/       # Business logic
-│   │       ├── entity/        # JPA entities (User, Role)
-│   │       ├── jwt/           # JwtUtil + jwtFilter
-│   │       └── config/        # Security config, OAuth2 handler
-│   └── src/main/resources/
-│       └── application.properties
-│
-└── frontend/                  # Angular application
-    ├── src/app/
-    │   ├── pages/             # dashboard, users, sub-admins, reports, settings
-    │   ├── services/          # auth.service, user.service
-    │   ├── guards/            # auth.guard, role.guard
-    │   └── interceptors/      # jwt.interceptor
-    └── proxy.conf.json        # Proxies /api → localhost:8080
-```
+Roads and Infrastructure routes to PUBLIC_WORKS, Water Supply to WATER_RESOURCES, Electricity to ELECTRICITY, Sanitation to SANITATION and Public Safety to PUBLIC_SAFETY. Other categories go to GENERAL_ADMINISTRATION.
 
----
+Cases start PENDING. Assignment sets ASSIGNED. IN_PROGRESS is optional before RESOLVED. Only RESOLVED can become CLOSED. Every hour, PENDING, ASSIGNED and IN_PROGRESS cases older than 72 hours from filing become ESCALATED. Escalation retains the officer. Unassigned escalations require assignment before work or resolution. Reassignment does not reset the filing time.
 
-## 🚀 Getting Started
-
-### Prerequisites
-- Java 17+
-- Node.js 18+ and Angular CLI
-- MySQL 8.0 running locally
-
-### Backend Setup
-
-```bash
-cd backend
-
-# Configure your DB in src/main/resources/application.properties
-spring.datasource.url=jdbc:mysql://localhost:3306/rbac_db
-spring.datasource.username=root
-spring.datasource.password=yourpassword
-
-# Google OAuth2 (optional)
-spring.security.oauth2.client.registration.google.client-id=YOUR_CLIENT_ID
-spring.security.oauth2.client.registration.google.client-secret=YOUR_SECRET
-
-# Run
-mvn spring-boot:run
-```
-
-Backend runs at `http://localhost:8080`
-
-### Frontend Setup
-
-```bash
-cd frontend
-npm install
-ng serve
-```
-
-Frontend runs at `http://localhost:4200` (proxied to backend via `proxy.conf.json`)
-
----
-
-## 🔑 API Endpoints
-
-| Method | Endpoint | Access | Description |
-|--------|----------|--------|-------------|
-| POST | `/api/users/register` | Public | Register new user |
-| POST | `/api/users/login` | Public | Login → returns JWT |
-| GET | `/api/users` | ADMIN | Get all users |
-| PUT | `/api/users/{id}` | ADMIN | Update user role/username |
-| DELETE | `/api/users/{id}` | ADMIN | Delete a user |
-| GET | `/api/dashboard/stats` | ADMIN, SUB_ADMIN | Dashboard statistics |
-| GET | `/oauth2/authorization/google` | Public | Initiate Google SSO |
-
----
-
-## 🏗 Architecture
-
-```
-Angular (4200)  ──[HTTP + JWT]──▶  Spring Boot (8080)
-                                        │
-                              ┌─────────┴──────────┐
-                              │      jwtFilter      │
-                              │  (validates token,  │
-                              │  sets SecurityCtx)  │
-                              └─────────┬──────────┘
-                                        │
-                              ┌─────────┴──────────┐
-                              │   Spring Security   │
-                              │  @PreAuthorize      │
-                              │  role-based guards  │
-                              └─────────┬──────────┘
-                                        │
-                                    MySQL DB
-```
-
----
-
-## 👤 Role Permissions
-
-| Feature | USER | SUB_ADMIN | ADMIN |
-|---------|------|-----------|-------|
-| View dashboard | ✅ | ✅ | ✅ |
-| View users | ❌ | ✅ | ✅ |
-| Edit user roles | ❌ | ❌ | ✅ |
-| Delete users | ❌ | ❌ | ✅ |
-| Access settings | ❌ | ❌ | ✅ |
-
----
-
-## 🔒 Security Notes
-
-- Passwords are hashed with **BCrypt** (never stored in plain text)
-- JWT tokens expire after **1 hour**
-- Google OAuth2 users are auto-registered with `Role.USER`
-- Self-deletion is blocked at both the frontend and backend level
-- The JWT secret key should be stored in environment variables in production
-
----
-
-## 📸 Screenshots
-
-> *(Add screenshots of your Dashboard, Users page, and Login page here)*
-
----
+Invalid input returns 400, forbidden actions 403, missing records 404 and invalid transitions or data conflicts 409. Existing login failures return a message with a null token.
 
 ## 🧑‍💻 Author
 

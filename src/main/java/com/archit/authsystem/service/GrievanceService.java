@@ -11,6 +11,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.NoSuchElementException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.annotation.Transactional;
+import static com.archit.authsystem.entity.GrievanceStatus.*;
 
 @Service
 public class GrievanceService {
@@ -21,7 +25,17 @@ public class GrievanceService {
 
     public Grievance fileGrievance(String citizenEmail, Grievance grievance) {
         User citizen = userRepository.findByEmail(citizenEmail)
-            .orElseThrow(() -> new RuntimeException("User not found"));
+            .orElseThrow(() -> new NoSuchElementException("User not found"));
+        Checks.required(grievance.getTitle(), "Title", 255);
+        Checks.length(grievance.getDescription(), "Description", 1000);
+        Checks.length(grievance.getCategory(), "Category", 255);
+        Checks.length(grievance.getLocation(), "Location", 255);
+        Checks.length(grievance.getPriority(), "Priority", 255);
+        grievance.setId(null);
+        grievance.setAssignedOfficer(null);
+        grievance.setResolutionNote(null);
+        grievance.setResolvedAt(null);
+        grievance.setFiledAt(null);
         grievance.setCitizen(citizen);
         grievance.setStatus(GrievanceStatus.PENDING);
         grievance.setDepartment(mapCategoryToDepartment(grievance.getCategory()));
@@ -31,35 +45,42 @@ public class GrievanceService {
 
     public List<Grievance> getMyGrievances(String citizenEmail) {
         User citizen = userRepository.findByEmail(citizenEmail)
-            .orElseThrow(() -> new RuntimeException("User not found"));
+            .orElseThrow(() -> new NoSuchElementException("User not found"));
         return grievanceRepository.findByCitizen(citizen);
     }
 
     public List<Grievance> getAllGrievances(String adminEmail) {
         User admin = userRepository.findByEmail(adminEmail)
-            .orElseThrow(() -> new RuntimeException("Admin not found"));
-        if (admin.getDepartment() == null) {
+            .orElseThrow(() -> new NoSuchElementException("Admin not found"));
+        if (admin.getRole() == Role.ADMIN && admin.getDepartment() == null) {
             return grievanceRepository.findAll();
         }
+        if (admin.getDepartment() == null) return List.of();
         return grievanceRepository.findByDepartment(admin.getDepartment());
     }
 
     public List<Grievance> getAssignedGrievances(String officerEmail) {
         User officer = userRepository.findByEmail(officerEmail)
-            .orElseThrow(() -> new RuntimeException("Officer not found"));
-        return grievanceRepository.findByAssignedOfficer(officer);
+            .orElseThrow(() -> new NoSuchElementException("Officer not found"));
+        if (officer.getDepartment() == null && officer.getRole() != Role.ADMIN) return List.of();
+        return grievanceRepository.findByAssignedOfficer(officer).stream()
+            .filter(g -> officer.getDepartment() == null || officer.getDepartment() == g.getDepartment())
+            .toList();
     }
 
+    @Transactional
     public Grievance assignGrievance(Long grievanceId, Long officerId) {
         Grievance grievance = grievanceRepository.findById(grievanceId)
-            .orElseThrow(() -> new RuntimeException("Grievance not found"));
+            .orElseThrow(() -> new NoSuchElementException("Grievance not found"));
         User officer = userRepository.findById(officerId)
-            .orElseThrow(() -> new RuntimeException("Officer not found"));
+            .orElseThrow(() -> new NoSuchElementException("Officer not found"));
 
-        // Validate department match
-        if (grievance.getDepartment() != null && officer.getDepartment() != null
-                && grievance.getDepartment() != officer.getDepartment()) {
-            throw new RuntimeException("Officer department does not match grievance department");
+        requireStatus(grievance, PENDING, ASSIGNED, IN_PROGRESS, ESCALATED);
+        if (officer.getRole() != Role.SUB_ADMIN) {
+            throw new IllegalArgumentException("Only a sub-admin can be assigned");
+        }
+        if (officer.getDepartment() == null || grievance.getDepartment() != officer.getDepartment()) {
+            throw new IllegalArgumentException("Officer department does not match grievance department");
         }
 
         grievance.setAssignedOfficer(officer);
@@ -67,18 +88,54 @@ public class GrievanceService {
         return grievanceRepository.save(grievance);
     }
 
-    public Grievance resolveGrievance(Long id, String note, String officerEmail) {
+    private void requireStatus(Grievance grievance, GrievanceStatus... allowed) {
+        for (GrievanceStatus status : allowed) {
+            if (grievance.getStatus() == status) return;
+        }
+        throw new IllegalStateException("Invalid transition from " + grievance.getStatus());
+    }
+
+    private Grievance workItem(Long id, String email) {
+        User actor = userRepository.findByEmail(email)
+            .orElseThrow(() -> new AccessDeniedException("Unknown user"));
         Grievance grievance = grievanceRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Grievance not found"));
+            .orElseThrow(() -> new NoSuchElementException("Grievance not found"));
+        if (actor.getRole() == Role.ADMIN) return grievance;
+        if (actor.getRole() != Role.SUB_ADMIN || actor.getDepartment() == null
+                || actor.getDepartment() != grievance.getDepartment()
+                || grievance.getAssignedOfficer() == null
+                || !actor.getId().equals(grievance.getAssignedOfficer().getId())) {
+            throw new AccessDeniedException("Not assigned to this officer");
+        }
+        return grievance;
+    }
+
+    @Transactional
+    public Grievance startGrievance(Long id, String email) {
+        Grievance grievance = workItem(id, email);
+        requireStatus(grievance, ASSIGNED, ESCALATED);
+        if (grievance.getAssignedOfficer() == null) throw new IllegalStateException("Assign an officer first");
+        grievance.setStatus(IN_PROGRESS);
+        return grievanceRepository.save(grievance);
+    }
+
+    @Transactional
+    public Grievance resolveGrievance(Long id, String note, String officerEmail) {
+        Grievance grievance = workItem(id, officerEmail);
+        requireStatus(grievance, ASSIGNED, IN_PROGRESS, ESCALATED);
+        if (grievance.getAssignedOfficer() == null) throw new IllegalStateException("Assign an officer first");
+        Checks.required(note, "Resolution note", 1000);
         grievance.setStatus(GrievanceStatus.RESOLVED);
         grievance.setResolutionNote(note);
         grievance.setResolvedAt(LocalDateTime.now());
         return grievanceRepository.save(grievance);
     }
 
+    @Transactional
     public Grievance closeGrievance(Long id) {
         Grievance grievance = grievanceRepository.findById(id)
-            .orElseThrow(() -> new RuntimeException("Grievance not found"));
+            .orElseThrow(() -> new NoSuchElementException("Grievance not found"));
+        requireStatus(grievance, RESOLVED);
         grievance.setStatus(GrievanceStatus.CLOSED);
         return grievanceRepository.save(grievance);
     }

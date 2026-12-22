@@ -75,6 +75,7 @@ public class GrievanceServiceTest {
     void testAssignGrievance_ValidDepartmentMatch() {
         Grievance grievance = new Grievance();
         grievance.setId(10L);
+        grievance.setStatus(GrievanceStatus.PENDING);
         grievance.setDepartment(Department.WATER_RESOURCES);
 
         when(grievanceRepository.findById(10L)).thenReturn(Optional.of(grievance));
@@ -91,6 +92,7 @@ public class GrievanceServiceTest {
     void testAssignGrievance_ThrowsExceptionOnDepartmentMismatch() {
         Grievance grievance = new Grievance();
         grievance.setId(10L);
+        grievance.setStatus(GrievanceStatus.PENDING);
         grievance.setDepartment(Department.WATER_RESOURCES);
 
         when(grievanceRepository.findById(10L)).thenReturn(Optional.of(grievance));
