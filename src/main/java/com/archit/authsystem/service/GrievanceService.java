@@ -21,8 +21,11 @@ public class GrievanceService {
     @Autowired
     private GrievanceRepository grievanceRepository;
     @Autowired
+    private CaseJournal journal;
+    @Autowired
     private UserRepository userRepository;
 
+    @Transactional
     public Grievance fileGrievance(String citizenEmail, Grievance grievance) {
         User citizen = userRepository.findByEmail(citizenEmail)
             .orElseThrow(() -> new NoSuchElementException("User not found"));
@@ -40,7 +43,9 @@ public class GrievanceService {
         grievance.setStatus(GrievanceStatus.PENDING);
         grievance.setDepartment(mapCategoryToDepartment(grievance.getCategory()));
         grievance.setTrackingId(UUID.randomUUID().toString().substring(0, 8).toUpperCase());
-        return grievanceRepository.save(grievance);
+        Grievance saved = grievanceRepository.save(grievance);
+        journal.record(saved, saved.getStatus().name());
+        return saved;
     }
 
     public List<Grievance> getMyGrievances(String citizenEmail) {
@@ -85,7 +90,9 @@ public class GrievanceService {
 
         grievance.setAssignedOfficer(officer);
         grievance.setStatus(GrievanceStatus.ASSIGNED);
-        return grievanceRepository.save(grievance);
+        Grievance saved = grievanceRepository.save(grievance);
+        journal.record(saved, saved.getStatus().name());
+        return saved;
     }
 
     private void requireStatus(Grievance grievance, GrievanceStatus... allowed) {
@@ -116,7 +123,9 @@ public class GrievanceService {
         requireStatus(grievance, ASSIGNED, ESCALATED);
         if (grievance.getAssignedOfficer() == null) throw new IllegalStateException("Assign an officer first");
         grievance.setStatus(IN_PROGRESS);
-        return grievanceRepository.save(grievance);
+        Grievance saved = grievanceRepository.save(grievance);
+        journal.record(saved, saved.getStatus().name());
+        return saved;
     }
 
     @Transactional
@@ -128,7 +137,9 @@ public class GrievanceService {
         grievance.setStatus(GrievanceStatus.RESOLVED);
         grievance.setResolutionNote(note);
         grievance.setResolvedAt(LocalDateTime.now());
-        return grievanceRepository.save(grievance);
+        Grievance saved = grievanceRepository.save(grievance);
+        journal.record(saved, saved.getStatus().name());
+        return saved;
     }
 
     @Transactional
@@ -137,7 +148,9 @@ public class GrievanceService {
             .orElseThrow(() -> new NoSuchElementException("Grievance not found"));
         requireStatus(grievance, RESOLVED);
         grievance.setStatus(GrievanceStatus.CLOSED);
-        return grievanceRepository.save(grievance);
+        Grievance saved = grievanceRepository.save(grievance);
+        journal.record(saved, saved.getStatus().name());
+        return saved;
     }
 
     public Map<String, Long> getStats() {
@@ -167,7 +180,7 @@ public class GrievanceService {
         return result;
     }
 
-    private Department mapCategoryToDepartment(String category) {
+    public static Department mapCategoryToDepartment(String category) {
         if (category == null) return Department.GENERAL_ADMINISTRATION;
         return switch (category) {
             case "Roads and Infrastructure" -> Department.PUBLIC_WORKS;

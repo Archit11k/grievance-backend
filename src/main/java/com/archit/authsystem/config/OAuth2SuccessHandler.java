@@ -20,6 +20,9 @@ import java.util.Optional;
 @Component
 public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
 
+    @org.springframework.beans.factory.annotation.Value("${portal.frontend-url:http://localhost:4200}")
+    private String frontendUrl;
+
     @Autowired
     private UserRepository userRepository;
 
@@ -33,8 +36,8 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         String email = oauthUser.getAttribute("email");
         String name = oauthUser.getAttribute("name");
 
-        if (email == null) {
-            response.sendRedirect("http://localhost:4200/login?error=email_not_provided");
+        if (email == null || !Boolean.TRUE.equals(oauthUser.getAttribute("email_verified"))) {
+            response.sendRedirect(frontendUrl + "/login?error=email_not_provided");
             return;
         }
 
@@ -55,7 +58,7 @@ public class OAuth2SuccessHandler implements AuthenticationSuccessHandler {
         String role = user.getRole().name();
 
         String targetUrl = String.format(
-                "http://localhost:4200/login?token=%s&role=%s&email=%s",
+                frontendUrl + "/login#token=%s&role=%s&email=%s",
                 URLEncoder.encode(token, StandardCharsets.UTF_8.toString()),
                 URLEncoder.encode(role, StandardCharsets.UTF_8.toString()),
                 URLEncoder.encode(email, StandardCharsets.UTF_8.toString())

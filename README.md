@@ -5,11 +5,11 @@ Spring Boot 3.3.5 backend for citizen complaints, department routing, officer as
 ## Local setup
 
 1. Install JDK 17 and create a MySQL database. Set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` and `DB_PASSWORD`.
-2. Set `JWT_SECRET` to a random secret of at least 32 bytes. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with the Google callback at `http://localhost:8080/login/oauth2/code/google`. The OAuth handler redirects to the local Angular client on port 4200.
+2. Set `JWT_SECRET` to a random secret of at least 32 bytes. Configure `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with the Google callback at `http://localhost:8080/login/oauth2/code/google`. Set `PORTAL_FRONTEND_URL` to the Angular origin (default http://localhost:4200). For the current Angular development server use http://localhost:4201 and set backend `PORT=8081`. Deploy the updated login page before using the new OAuth fragment redirect.
 3. Run `./mvnw spring-boot:run`. The default port is 8080. Override it with `PORT`.
 4. Run `./mvnw test` for the isolated H2 tests. They do not require a running MySQL server.
 
-**Deployment warning** — DataInitializer creates demo accounts with fixed passwords. Disable demo seeding and remove or secure existing demo accounts before exposing the app. Review the OAuth redirect and CORS origins for your deployment. Hibernate uses schema update on startup.
+**Deployment warning** — Demo seeding is off by default. Enable `PORTAL_DEMO=true` only on isolated development databases. Remove or secure any existing demo accounts before exposing the app. Rotate previously committed secrets and set fresh environment values. JWT_SECRET is required. Review the OAuth redirect and CORS origins for your deployment. Hibernate uses schema update on startup.
 
 ## Accounts
 
@@ -50,6 +50,31 @@ Roads and Infrastructure routes to PUBLIC_WORKS, Water Supply to WATER_RESOURCES
 Cases start PENDING. Assignment sets ASSIGNED. IN_PROGRESS is optional before RESOLVED. Only RESOLVED can become CLOSED. Every hour, PENDING, ASSIGNED and IN_PROGRESS cases older than 72 hours from filing become ESCALATED. Escalation retains the officer. Unassigned escalations require assignment before work or resolution. Reassignment does not reset the filing time.
 
 Invalid input returns 400, forbidden actions 403, missing records 404 and invalid transitions or data conflicts 409. Existing login failures return a message with a null token.
+
+## Case inbox and assistant
+
+Run `./setup-model.sh` from the project root before starting the server to download and checksum the quantized [MiniLM model and vocabulary](https://huggingface.co/Xenova/all-MiniLM-L6-v2). Keep the resulting ignored .models folder beside the running app or set PORTAL_MODELS to its absolute path. The model runs on the CPU via ONNX Runtime. No provider key is needed. Without the files, matching uses word overlap. Run `./mvnw test` with the files present and `./mvnw -Dportal.models=target/model-disabled test` for fallback coverage.
+
+The Angular filing assistant supports typed English and Hindi, tracking ID lookup, filing help and optional browser dictation. Speech recognition requires a supported browser, microphone permission and HTTPS or localhost. Audio may go to the browser vendor. Text analysis is local. MiniLM is English-oriented. Hindi uses a limited civic vocabulary and translated prompts. Check the suggested category, urgency and extractive summary before applying them. A suggestion never submits, rejects, merges or resolves a case.
+
+All routes below require a bearer token. The original array endpoints still work.
+
+| Method and path | Behavior |
+| --- | --- |
+| GET /api/grievances/page?scope=mine&page=0&size=10 | Newest first. Staff can use team or assigned. Maximum size 100. |
+| GET /api/grievances/{id} | Owner or authorized department staff. |
+| GET /api/grievances/{id}/history | Events from this release onward. No backfilled events. |
+| GET or POST /api/grievances/{id}/attachments | List metadata or upload a multipart file named file. Up to five JPEG, PNG or PDF files, 5 MB each. Closed cases are read-only. |
+| GET /api/grievances/{id}/attachments/{fileId} | Download as an attachment. Signature checks are not malware scanning. |
+| GET /api/notifications?page=0 | In-app inbox, 20 per page. |
+| PUT /api/notifications/{id}/read | Mark a personal notice as read. |
+| POST /api/assistant/suggest | Send a JSON text field for category, department, priority and summary. |
+| POST /api/assistant/duplicates | Compare text with the caller’s own filings. |
+| POST /api/assistant/search | Send text and scope. Returns up to eight matches from the latest 100 authorized cases. Scores indicate similarity, not probability. |
+| GET /api/assistant/resolution/{id}?language=en | Staff only. Department checklist and related cases for human review. |
+| POST /api/assistant/chat | Send text and language (en or hi). Task-specific help, tracking or filing suggestions. |
+
+The inbox uses CaseEvent, Notice and Evidence tables created by Hibernate schema update. Back up MySQL before rollout. Attachments are binary data in the database. Size storage, backups and MySQL packet limits accordingly. No email or SMS provider is configured.
 
 ## 🧑‍💻 Author
 

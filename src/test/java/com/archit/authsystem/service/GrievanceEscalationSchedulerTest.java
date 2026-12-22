@@ -20,6 +20,7 @@ public class GrievanceEscalationSchedulerTest {
     @Mock
     private GrievanceRepository grievanceRepository;
 
+    @Mock private CaseJournal journal;
     @InjectMocks
     private GrievanceEscalationScheduler scheduler;
 

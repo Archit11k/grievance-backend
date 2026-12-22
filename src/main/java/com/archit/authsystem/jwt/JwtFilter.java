@@ -31,10 +31,6 @@ public class JwtFilter extends OncePerRequestFilter {
             FilterChain filterChain
     ) throws ServletException, IOException {
 
-        System.out.println(
-                "Request URI: " + request.getRequestURI()
-        );
-
         String authHeader =
                 request.getHeader("Authorization");
 
@@ -72,23 +68,10 @@ public class JwtFilter extends OncePerRequestFilter {
                 SecurityContextHolder
                         .getContext()
                         .setAuthentication(authentication);
-
-                System.out.println(
-                        "Authenticated User: " + email
-                );
-
-                System.out.println(
-                        "Role: "
-                                + userDetails.getAuthorities()
-                );
             }
 
-        } catch (Exception e) {
-
-            System.out.println(
-                    "Invalid JWT Token: "
-                            + e.getMessage()
-            );
+        } catch (io.jsonwebtoken.JwtException | IllegalArgumentException | org.springframework.security.core.userdetails.UsernameNotFoundException e) {
+            SecurityContextHolder.clearContext();
         }
 
         filterChain.doFilter(

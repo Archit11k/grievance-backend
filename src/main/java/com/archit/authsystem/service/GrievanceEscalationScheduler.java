@@ -14,6 +14,8 @@ public class GrievanceEscalationScheduler {
 
     @Autowired
     private GrievanceRepository grievanceRepository;
+    @Autowired
+    private CaseJournal journal;
 
     private static final int SLA_HOURS = 72;
 
@@ -28,6 +30,7 @@ public class GrievanceEscalationScheduler {
         for (Grievance g : overdueList) {
             g.setStatus(GrievanceStatus.ESCALATED);
             grievanceRepository.save(g);
+            journal.record(g, "ESCALATED");
         }
     }
 }

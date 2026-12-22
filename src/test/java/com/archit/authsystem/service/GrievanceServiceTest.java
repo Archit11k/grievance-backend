@@ -25,6 +25,7 @@ public class GrievanceServiceTest {
     @Mock
     private UserRepository userRepository;
 
+    @Mock private CaseJournal journal;
     @InjectMocks
     private GrievanceService grievanceService;
 

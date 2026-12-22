@@ -56,7 +56,7 @@ public class UserService {
         if (userOptional.isEmpty()) {
 
             return new LoginResponse(
-                    "User Not Found",
+                    "Invalid email or password",
                     null,
                     null,
                     null
@@ -89,7 +89,7 @@ public class UserService {
         }
 
         return new LoginResponse(
-                "Invalid Password",
+                "Invalid email or password",
                 null,
                 null,
                 null

@@ -36,6 +36,7 @@ public class SecurityConfig {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(
             "http://localhost:4200",
+            "http://localhost:4201",
             "https://grievance-portal.vercel.app",
             "https://grievance-portal-virid-eight.vercel.app"
         ));
@@ -55,6 +56,11 @@ public class SecurityConfig {
         http
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(csrf -> csrf.disable())
+                .sessionManagement(session -> session.sessionCreationPolicy(
+                        org.springframework.security.config.http.SessionCreationPolicy.STATELESS))
+                .exceptionHandling(errors -> errors.defaultAuthenticationEntryPointFor(
+                        (request, response, error) -> response.setStatus(401),
+                        new org.springframework.security.web.util.matcher.AntPathRequestMatcher("/api/**")))
 
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
